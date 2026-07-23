@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { MessageThread } from './entities/message-thread.entity';
 import { Message } from './entities/message.entity';
 import { CreateMessageThreadDto } from './dto/create-message-thread.dto';
@@ -29,8 +29,33 @@ export class MessagingService {
     return this.threadRepository.save(thread);
   }
 
-  findAllThreads(): Promise<MessageThread[]> {
-    return this.threadRepository.find();
+  async findAllThreads(senderUserId?: number): Promise<MessageThread[]> {
+    if (!senderUserId) {
+      return this.threadRepository.find({
+        relations: { relatedQuoteRequest: true, relatedContactRequest: true },
+        order: { createdAt: 'DESC' },
+      });
+    }
+
+    const messages = await this.messageRepository.find({
+      where: { sender: { id: senderUserId } },
+      relations: { thread: true },
+      order: { createdAt: 'DESC' },
+    });
+
+    const threadIds = Array.from(
+      new Set(messages.map((message) => message.thread?.id).filter(Boolean)),
+    );
+
+    if (threadIds.length === 0) {
+      return [];
+    }
+
+    return this.threadRepository.find({
+      where: { id: In(threadIds) },
+      relations: { relatedQuoteRequest: true, relatedContactRequest: true },
+      order: { createdAt: 'DESC' },
+    });
   }
 
   async findThread(id: number): Promise<MessageThread> {

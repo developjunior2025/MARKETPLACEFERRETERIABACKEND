@@ -22,8 +22,10 @@ export class UsersService {
   ) {}
 
   async create(dto: CreateUserDto): Promise<User> {
+    const normalizedEmail = dto.email.toLowerCase().trim();
+
     const existing = await this.userRepository.findOne({
-      where: { email: dto.email },
+      where: { email: normalizedEmail },
     });
     if (existing) {
       throw new ConflictException('El correo ya está registrado');
@@ -31,7 +33,7 @@ export class UsersService {
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = this.userRepository.create({
-      email: dto.email,
+      email: normalizedEmail,
       passwordHash,
       fullName: dto.fullName,
       phone: dto.phone,
@@ -45,8 +47,11 @@ export class UsersService {
     return saved;
   }
 
-  findAll(): Promise<User[]> {
-    return this.userRepository.find();
+  findAll(userType?: string): Promise<User[]> {
+    return this.userRepository.find({
+      where: userType ? { userType: userType as User['userType'] } : undefined,
+      order: { createdAt: 'DESC' },
+    });
   }
 
   async findOne(id: number): Promise<User> {

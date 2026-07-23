@@ -23,6 +23,9 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
 import { SupportModule } from './modules/support/support.module';
 import { LegalModule } from './modules/legal/legal.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { ContractorsModule } from './modules/contractors/contractors.module';
+import { CartModule } from './modules/cart/cart.module';
 
 @Module({
   imports: [
@@ -56,6 +59,9 @@ import { AuditModule } from './modules/audit/audit.module';
     SupportModule,
     LegalModule,
     AuditModule,
+    AuthModule,
+    ContractorsModule,
+    CartModule,
   ],
   controllers: [AppController],
   providers: [AppService],

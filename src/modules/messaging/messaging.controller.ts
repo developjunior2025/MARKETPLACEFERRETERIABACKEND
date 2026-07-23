@@ -6,6 +6,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { MessagingService } from './messaging.service';
 import { CreateMessageThreadDto } from './dto/create-message-thread.dto';
@@ -22,8 +23,10 @@ export class MessagingController {
   }
 
   @Get()
-  findAllThreads() {
-    return this.messagingService.findAllThreads();
+  findAllThreads(@Query('senderUserId') senderUserId?: string) {
+    return this.messagingService.findAllThreads(
+      senderUserId ? Number(senderUserId) : undefined,
+    );
   }
 
   @Get(':id')

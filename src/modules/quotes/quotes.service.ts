@@ -36,8 +36,14 @@ export class QuotesService {
     return this.quoteRequestRepository.save(quoteRequest);
   }
 
-  findAll(): Promise<QuoteRequest[]> {
-    return this.quoteRequestRepository.find({ relations: { requester: true } });
+  findAll(requesterUserId?: number): Promise<QuoteRequest[]> {
+    return this.quoteRequestRepository.find({
+      where: requesterUserId
+        ? { requester: { id: requesterUserId } }
+        : undefined,
+      relations: { requester: true },
+      order: { createdAt: 'DESC' },
+    });
   }
 
   async findOne(id: number): Promise<QuoteRequest> {
@@ -99,6 +105,14 @@ export class QuotesService {
     return this.quoteResponseRepository.find({
       where: { quoteRequest: { id: quoteRequestId } },
       relations: { company: true },
+    });
+  }
+
+  findResponsesByCompany(companyId: number): Promise<QuoteResponse[]> {
+    return this.quoteResponseRepository.find({
+      where: { company: { id: companyId } },
+      relations: { company: true, quoteRequest: true },
+      order: { createdAt: 'DESC' },
     });
   }
 

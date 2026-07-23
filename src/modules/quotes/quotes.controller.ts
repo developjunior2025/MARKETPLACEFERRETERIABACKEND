@@ -6,6 +6,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { QuotesService } from './quotes.service';
 import { CreateQuoteRequestDto } from './dto/create-quote-request.dto';
@@ -25,8 +26,15 @@ export class QuotesController {
   }
 
   @Get()
-  findAll() {
-    return this.quotesService.findAll();
+  findAll(@Query('requesterUserId') requesterUserId?: string) {
+    return this.quotesService.findAll(
+      requesterUserId ? Number(requesterUserId) : undefined,
+    );
+  }
+
+  @Get('responses')
+  findResponsesByCompany(@Query('companyId', ParseIntPipe) companyId: number) {
+    return this.quotesService.findResponsesByCompany(companyId);
   }
 
   @Get(':id')
