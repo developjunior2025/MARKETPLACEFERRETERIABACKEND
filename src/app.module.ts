@@ -26,6 +26,14 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ContractorsModule } from './modules/contractors/contractors.module';
 import { CartModule } from './modules/cart/cart.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { DocumentsModule } from './modules/documents/documents.module';
+import { SettingsModule } from './modules/settings/settings.module';
+import { ContentModule } from './modules/content/content.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -62,6 +70,14 @@ import { CartModule } from './modules/cart/cart.module';
     AuthModule,
     ContractorsModule,
     CartModule,
+    OrdersModule,
+    InventoryModule,
+    DocumentsModule,
+    SettingsModule,
+    ContentModule,
+    ModerationModule,
+    ReportsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

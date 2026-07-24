@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { MessageThread } from './entities/message-thread.entity';
 import { Message } from './entities/message.entity';
+import { QuoteResponse } from '../quotes/entities/quote-response.entity';
 import { CreateMessageThreadDto } from './dto/create-message-thread.dto';
 import { UpdateMessageThreadDto } from './dto/update-message-thread.dto';
 import { CreateMessageDto } from './dto/create-message.dto';
@@ -14,6 +15,8 @@ export class MessagingService {
     private readonly threadRepository: Repository<MessageThread>,
     @InjectRepository(Message)
     private readonly messageRepository: Repository<Message>,
+    @InjectRepository(QuoteResponse)
+    private readonly quoteResponseRepository: Repository<QuoteResponse>,
   ) {}
 
   createThread(dto: CreateMessageThreadDto): Promise<MessageThread> {
@@ -27,6 +30,28 @@ export class MessagingService {
         : undefined,
     });
     return this.threadRepository.save(thread);
+  }
+
+  async findThreadsByCompany(companyId: number): Promise<MessageThread[]> {
+    const quoteResponses = await this.quoteResponseRepository.find({
+      where: { company: { id: companyId } },
+      relations: { quoteRequest: true },
+    });
+    const quoteRequestIds = quoteResponses.map((response) => response.quoteRequest.id);
+
+    return this.threadRepository
+      .createQueryBuilder('thread')
+      .leftJoinAndSelect('thread.relatedQuoteRequest', 'quoteRequest')
+      .leftJoinAndSelect('thread.relatedContactRequest', 'contactRequest')
+      .where('contactRequest.company_id = :companyId', { companyId })
+      .orWhere(
+        quoteRequestIds.length
+          ? 'thread.related_quote_request_id IN (:...quoteRequestIds)'
+          : '1 = 0',
+        { quoteRequestIds },
+      )
+      .orderBy('thread.createdAt', 'DESC')
+      .getMany();
   }
 
   async findAllThreads(senderUserId?: number): Promise<MessageThread[]> {

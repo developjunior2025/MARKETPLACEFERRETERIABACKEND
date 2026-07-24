@@ -23,6 +23,9 @@ export class QuoteResponse extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   message: string;
 
+  @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true })
+  amount: string;
+
   @Column({
     type: 'enum',
     enum: QuoteResponseStatus,

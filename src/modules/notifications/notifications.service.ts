@@ -5,13 +5,17 @@ import {
   Notification,
   NotificationStatus,
 } from './entities/notification.entity';
+import { NotificationPreference } from './entities/notification-preference.entity';
 import { CreateNotificationDto } from './dto/create-notification.dto';
+import { UpsertNotificationPreferenceDto } from './dto/upsert-notification-preference.dto';
 
 @Injectable()
 export class NotificationsService {
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
+    @InjectRepository(NotificationPreference)
+    private readonly preferenceRepository: Repository<NotificationPreference>,
   ) {}
 
   create(dto: CreateNotificationDto): Promise<Notification> {
@@ -42,5 +46,26 @@ export class NotificationsService {
     notification.status = NotificationStatus.READ;
     notification.readAt = new Date();
     return this.notificationRepository.save(notification);
+  }
+
+  listPreferences(userId: number): Promise<NotificationPreference[]> {
+    return this.preferenceRepository.find({ where: { user: { id: userId } } });
+  }
+
+  async upsertPreference(
+    dto: UpsertNotificationPreferenceDto,
+  ): Promise<NotificationPreference> {
+    let preference = await this.preferenceRepository.findOne({
+      where: { user: { id: dto.userId }, type: dto.type, channel: dto.channel },
+    });
+    if (!preference) {
+      preference = this.preferenceRepository.create({
+        user: { id: dto.userId },
+        type: dto.type,
+        channel: dto.channel,
+      });
+    }
+    preference.enabled = dto.enabled;
+    return this.preferenceRepository.save(preference);
   }
 }

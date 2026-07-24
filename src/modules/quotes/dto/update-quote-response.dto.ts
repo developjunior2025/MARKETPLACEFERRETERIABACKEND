@@ -7,6 +7,10 @@ export class UpdateQuoteResponseDto {
   message?: string;
 
   @IsOptional()
+  @IsString()
+  amount?: string;
+
+  @IsOptional()
   @IsEnum(QuoteResponseStatus)
   status?: QuoteResponseStatus;
 }

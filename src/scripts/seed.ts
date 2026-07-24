@@ -32,6 +32,19 @@ import { SupportTicket, SupportTicketPriority, SupportTicketStatus } from '../mo
 import { UserProfile } from '../modules/users/entities/user-profile.entity';
 import { UserStatus, UserType, User } from '../modules/users/entities/user.entity';
 import { UsersService } from '../modules/users/users.service';
+import { Order, OrderStatus } from '../modules/orders/entities/order.entity';
+import { OrderItem } from '../modules/orders/entities/order-item.entity';
+import { Warehouse, WarehouseStatus } from '../modules/inventory/entities/warehouse.entity';
+import { StockLevel } from '../modules/inventory/entities/stock-level.entity';
+import { CompanyBranch, CompanyBranchStatus } from '../modules/companies/entities/company-branch.entity';
+import { PlatformDocument, DocumentOwnerType, DocumentStatus } from '../modules/documents/entities/platform-document.entity';
+import { Coupon, CouponDiscountType } from '../modules/promotions/entities/coupon.entity';
+import { Invoice, InvoiceStatus } from '../modules/subscriptions/entities/invoice.entity';
+import { NotificationPreference, NotificationPreferenceChannel } from '../modules/notifications/entities/notification-preference.entity';
+import { Favorite, FavoriteTargetType } from '../modules/favorites/entities/favorite.entity';
+import { ContentPost, ContentPostStatus } from '../modules/content/entities/content-post.entity';
+import { Banner, BannerStatus } from '../modules/content/entities/banner.entity';
+import { Report, ReportStatus, ReportTargetType } from '../modules/moderation/entities/report.entity';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -64,6 +77,21 @@ async function seed() {
   const subscriptionRepository = app.get<Repository<CompanySubscription>>(getRepositoryToken(CompanySubscription));
   const cartRepository = app.get<Repository<Cart>>(getRepositoryToken(Cart));
   const cartItemRepository = app.get<Repository<CartItem>>(getRepositoryToken(CartItem));
+  const orderRepository = app.get<Repository<Order>>(getRepositoryToken(Order));
+  const orderItemRepository = app.get<Repository<OrderItem>>(getRepositoryToken(OrderItem));
+  const warehouseRepository = app.get<Repository<Warehouse>>(getRepositoryToken(Warehouse));
+  const stockLevelRepository = app.get<Repository<StockLevel>>(getRepositoryToken(StockLevel));
+  const branchRepository = app.get<Repository<CompanyBranch>>(getRepositoryToken(CompanyBranch));
+  const documentRepository = app.get<Repository<PlatformDocument>>(getRepositoryToken(PlatformDocument));
+  const couponRepository = app.get<Repository<Coupon>>(getRepositoryToken(Coupon));
+  const invoiceRepository = app.get<Repository<Invoice>>(getRepositoryToken(Invoice));
+  const notificationPreferenceRepository = app.get<Repository<NotificationPreference>>(
+    getRepositoryToken(NotificationPreference),
+  );
+  const favoriteRepository = app.get<Repository<Favorite>>(getRepositoryToken(Favorite));
+  const contentPostRepository = app.get<Repository<ContentPost>>(getRepositoryToken(ContentPost));
+  const bannerRepository = app.get<Repository<Banner>>(getRepositoryToken(Banner));
+  const reportRepository = app.get<Repository<Report>>(getRepositoryToken(Report));
 
   let contractor = await userRepository.findOne({ where: { email: 'contratista@ferremarket.test' } });
   if (!contractor) {
@@ -90,6 +118,32 @@ async function seed() {
   }
   storeUser.status = UserStatus.ACTIVE;
   await userRepository.save(storeUser);
+
+  let consumer = await userRepository.findOne({ where: { email: 'consumidor@ferremarket.test' } });
+  if (!consumer) {
+    consumer = await usersService.create({
+      email: 'consumidor@ferremarket.test',
+      password: 'Ferre1234',
+      fullName: 'Maria Gonzalez',
+      phone: '+57 300 000 0003',
+      userType: UserType.CONSUMER,
+    });
+  }
+  consumer.status = UserStatus.ACTIVE;
+  await userRepository.save(consumer);
+
+  let admin = await userRepository.findOne({ where: { email: 'admin@ferremarket.test' } });
+  if (!admin) {
+    admin = await usersService.create({
+      email: 'admin@ferremarket.test',
+      password: 'Ferre1234',
+      fullName: 'Admin FerreMarket',
+      phone: '+57 300 000 0004',
+      userType: UserType.ADMIN,
+    });
+  }
+  admin.status = UserStatus.ACTIVE;
+  await userRepository.save(admin);
 
   const contractorProfile = await profileRepository.findOne({ where: { user: { id: contractor.id } } });
   if (contractorProfile) {
@@ -295,6 +349,7 @@ async function seed() {
         quoteRequest: { id: quoteRequest.id },
         company: { id: company.id },
         message: 'Cotizacion inicial enviada para flujo de prueba.',
+        amount: '850000',
         status: QuoteResponseStatus.SENT,
         respondedAt: new Date(),
       }),
@@ -430,6 +485,308 @@ async function seed() {
         cart: { id: cart.id },
         product: { id: firstProduct.id },
         quantity: 2,
+      }),
+    );
+  }
+
+  let mainBranch = await branchRepository.findOne({ where: { company: { id: company.id }, name: 'Sede Principal Bogota' } });
+  if (!mainBranch) {
+    mainBranch = await branchRepository.save(
+      branchRepository.create({
+        company: { id: company.id },
+        name: 'Sede Principal Bogota',
+        phone: '+57 300 000 0002',
+        status: CompanyBranchStatus.OPEN,
+        scheduleJson: { lunesAViernes: '8:00-18:00', sabado: '8:00-13:00' },
+      }),
+    );
+  }
+
+  let warehouse = await warehouseRepository.findOne({ where: { company: { id: company.id }, name: 'Bodega Central' } });
+  if (!warehouse) {
+    warehouse = await warehouseRepository.save(
+      warehouseRepository.create({
+        company: { id: company.id },
+        name: 'Bodega Central',
+        city: 'Bogota',
+        status: WarehouseStatus.OPERATIVO,
+        capacityPercent: 62,
+      }),
+    );
+  }
+
+  const seededCompanyProducts = await companyProductRepository.find({ where: { company: { id: company.id } } });
+  for (const [index, seededCompanyProduct] of seededCompanyProducts.entries()) {
+    if (
+      !(await stockLevelRepository.findOne({
+        where: { warehouse: { id: warehouse.id }, companyProduct: { id: seededCompanyProduct.id } },
+      }))
+    ) {
+      await stockLevelRepository.save(
+        stockLevelRepository.create({
+          warehouse: { id: warehouse.id },
+          companyProduct: { id: seededCompanyProduct.id },
+          quantity: index === 0 ? 8 : 120,
+          minThreshold: 20,
+        }),
+      );
+    }
+  }
+
+  let order = await orderRepository.findOne({ where: { company: { id: company.id }, buyer: { id: contractor.id } } });
+  if (!order) {
+    order = await orderRepository.save(
+      orderRepository.create({
+        buyer: { id: contractor.id },
+        company: { id: company.id },
+        status: OrderStatus.DELIVERED,
+        totalAmount: '398000',
+        currency: 'COP',
+        placedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15),
+        deliveredAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10),
+      }),
+    );
+
+    if (firstProduct) {
+      const firstCompanyProduct = await companyProductRepository.findOne({
+        where: { company: { id: company.id }, product: { id: firstProduct.id } },
+      });
+      if (firstCompanyProduct) {
+        await orderItemRepository.save(
+          orderItemRepository.create({
+            order: { id: order.id },
+            companyProduct: { id: firstCompanyProduct.id },
+            quantity: 2,
+            unitPrice: '199000',
+            subtotal: '398000',
+          }),
+        );
+      }
+    }
+  }
+
+  if (!(await documentRepository.findOne({ where: { ownerType: DocumentOwnerType.COMPANY, ownerId: company.id, docType: 'Camara de comercio' } }))) {
+    await documentRepository.save(
+      documentRepository.create({
+        ownerType: DocumentOwnerType.COMPANY,
+        ownerId: company.id,
+        docType: 'Camara de comercio',
+        fileUrl: '#seed/camara-comercio.pdf',
+        fileName: 'camara-comercio.pdf',
+        fileSizeBytes: 245000,
+        mimeType: 'application/pdf',
+        status: DocumentStatus.APPROVED,
+        issuedAt: new Date('2025-01-10'),
+        expiresAt: new Date('2026-12-31'),
+      }),
+    );
+  }
+
+  if (!(await couponRepository.findOne({ where: { company: { id: company.id }, code: 'FERRE10' } }))) {
+    await couponRepository.save(
+      couponRepository.create({
+        company: { id: company.id },
+        code: 'FERRE10',
+        discountType: CouponDiscountType.PERCENT,
+        discountValue: '10',
+        usageLimit: 100,
+        usedCount: 12,
+        validFrom: new Date(),
+        validTo: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30),
+      }),
+    );
+  }
+
+  const activeSubscription = await subscriptionRepository.findOne({ where: { company: { id: company.id } } });
+  if (activeSubscription && !(await invoiceRepository.findOne({ where: { companySubscription: { id: activeSubscription.id } } }))) {
+    await invoiceRepository.save(
+      invoiceRepository.create({
+        companySubscription: { id: activeSubscription.id },
+        amount: '45000',
+        issuedAt: new Date(),
+        dueAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 15),
+        status: InvoiceStatus.PAID,
+        pdfUrl: '#seed/invoice-001.pdf',
+      }),
+    );
+  }
+
+  if (
+    !(await notificationPreferenceRepository.findOne({
+      where: { user: { id: storeUser.id }, type: 'nuevas-cotizaciones', channel: NotificationPreferenceChannel.EMAIL },
+    }))
+  ) {
+    await notificationPreferenceRepository.save(
+      notificationPreferenceRepository.create({
+        user: { id: storeUser.id },
+        type: 'nuevas-cotizaciones',
+        channel: NotificationPreferenceChannel.EMAIL,
+        enabled: true,
+      }),
+    );
+  }
+
+  const consumerProfile = await profileRepository.findOne({ where: { user: { id: consumer.id } } });
+  if (consumerProfile) {
+    consumerProfile.city = 'Bogota';
+    consumerProfile.state = 'Cundinamarca';
+    consumerProfile.country = 'Colombia';
+    consumerProfile.documentType = 'CC';
+    consumerProfile.documentNumber = '1020304050';
+    consumerProfile.shippingAddress = 'Carrera 45 # 12-30, Bogota';
+    await profileRepository.save(consumerProfile);
+  }
+
+  let consumerQuoteRequest = await quoteRequestRepository.findOne({
+    where: { requester: { id: consumer.id }, title: 'Materiales para remodelacion de cocina' },
+  });
+  if (!consumerQuoteRequest) {
+    consumerQuoteRequest = await quoteRequestRepository.save(
+      quoteRequestRepository.create({
+        requester: { id: consumer.id },
+        title: 'Materiales para remodelacion de cocina',
+        description: 'Solicitud de prueba para el panel de usuario.',
+        deliveryCity: 'Bogota',
+        status: QuoteRequestStatus.RESPONDED,
+      }),
+    );
+  }
+
+  if (
+    !(await quoteResponseRepository.findOne({
+      where: { quoteRequest: { id: consumerQuoteRequest.id }, company: { id: company.id } },
+    }))
+  ) {
+    await quoteResponseRepository.save(
+      quoteResponseRepository.create({
+        quoteRequest: { id: consumerQuoteRequest.id },
+        company: { id: company.id },
+        message: 'Cotizacion enviada para el flujo de usuario.',
+        amount: '620000',
+        status: QuoteResponseStatus.SENT,
+        respondedAt: new Date(),
+      }),
+    );
+  }
+
+  if (!(await reviewRepository.findOne({ where: { author: { id: consumer.id }, targetType: ReviewTargetType.COMPANY, targetId: company.id } }))) {
+    await reviewRepository.save(
+      reviewRepository.create({
+        author: { id: consumer.id },
+        targetType: ReviewTargetType.COMPANY,
+        targetId: company.id,
+        rating: 5,
+        title: 'Muy buena atencion',
+        comment: 'Reseña de prueba para el panel de usuario.',
+        status: ReviewStatus.PUBLISHED,
+        replyText: 'Gracias por tu compra, esperamos verte pronto de nuevo.',
+        repliedAt: new Date(),
+      }),
+    );
+  }
+
+  const favoriteSeeds: Array<{ targetType: FavoriteTargetType; targetId: number }> = [
+    { targetType: FavoriteTargetType.COMPANY, targetId: company.id },
+    { targetType: FavoriteTargetType.CONTRACTOR, targetId: contractor.id },
+  ];
+  if (firstProduct) {
+    favoriteSeeds.push({ targetType: FavoriteTargetType.PRODUCT, targetId: firstProduct.id });
+  }
+  for (const favoriteSeed of favoriteSeeds) {
+    if (
+      !(await favoriteRepository.findOne({
+        where: { user: { id: consumer.id }, targetType: favoriteSeed.targetType, targetId: favoriteSeed.targetId },
+      }))
+    ) {
+      await favoriteRepository.save(
+        favoriteRepository.create({
+          user: { id: consumer.id },
+          targetType: favoriteSeed.targetType,
+          targetId: favoriteSeed.targetId,
+        }),
+      );
+    }
+  }
+
+  if (!(await orderRepository.findOne({ where: { company: { id: company.id }, buyer: { id: consumer.id } } }))) {
+    const consumerOrder = await orderRepository.save(
+      orderRepository.create({
+        buyer: { id: consumer.id },
+        company: { id: company.id },
+        status: OrderStatus.DELIVERED,
+        totalAmount: '199000',
+        currency: 'COP',
+        placedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5),
+        deliveredAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2),
+      }),
+    );
+
+    if (firstProduct) {
+      const firstCompanyProduct = await companyProductRepository.findOne({
+        where: { company: { id: company.id }, product: { id: firstProduct.id } },
+      });
+      if (firstCompanyProduct) {
+        await orderItemRepository.save(
+          orderItemRepository.create({
+            order: { id: consumerOrder.id },
+            companyProduct: { id: firstCompanyProduct.id },
+            quantity: 1,
+            unitPrice: '199000',
+            subtotal: '199000',
+          }),
+        );
+      }
+    }
+  }
+
+  if (!(await notificationRepository.findOne({ where: { user: { id: consumer.id }, title: 'Tu cotizacion fue respondida' } }))) {
+    await notificationRepository.save(
+      notificationRepository.create({
+        user: { id: consumer.id },
+        type: 'quote',
+        title: 'Tu cotizacion fue respondida',
+        body: 'Ferreteria Pro SRL respondio tu solicitud de materiales.',
+        status: NotificationStatus.PENDING,
+      }),
+    );
+  }
+
+  if (!(await contentPostRepository.findOne({ where: { slug: 'bienvenida-ferremarket' } }))) {
+    await contentPostRepository.save(
+      contentPostRepository.create({
+        title: 'Bienvenida a FerreMarket',
+        slug: 'bienvenida-ferremarket',
+        body: 'Contenido de prueba para el panel de superadmin.',
+        status: ContentPostStatus.PUBLISHED,
+        publishedAt: new Date(),
+      }),
+    );
+  }
+
+  if (!(await bannerRepository.findOne({ where: { title: 'Promo de lanzamiento' } }))) {
+    await bannerRepository.save(
+      bannerRepository.create({
+        title: 'Promo de lanzamiento',
+        imageUrl: '#seed/banner-lanzamiento.jpg',
+        linkUrl: '/ofertas',
+        position: 1,
+        status: BannerStatus.ACTIVE,
+      }),
+    );
+  }
+
+  if (
+    !(await reportRepository.findOne({
+      where: { targetType: ReportTargetType.COMPANY, targetId: company.id },
+    }))
+  ) {
+    await reportRepository.save(
+      reportRepository.create({
+        reporter: { id: consumer.id },
+        targetType: ReportTargetType.COMPANY,
+        targetId: company.id,
+        reason: 'Reporte de prueba para el panel de moderación.',
+        status: ReportStatus.PENDING,
       }),
     );
   }

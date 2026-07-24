@@ -1,12 +1,7 @@
-import {
-  BadRequestException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { Repository } from 'typeorm';
 import {
   Company,
@@ -16,15 +11,10 @@ import {
 import { UserProfile } from '../users/entities/user-profile.entity';
 import { User, UserStatus, UserType } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
+import { AuditService } from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-
-interface TokenPayload {
-  sub: number;
-  email: string;
-  userType: UserType;
-  iat: number;
-}
+import { extractBearerToken, signToken, verifyToken } from './token.util';
 
 @Injectable()
 export class AuthService {
@@ -37,6 +27,7 @@ export class AuthService {
     private readonly companyRepository: Repository<Company>,
     private readonly usersService: UsersService,
     private readonly configService: ConfigService,
+    private readonly auditService: AuditService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -62,14 +53,23 @@ export class AuthService {
       );
     }
 
-    const token = this.signToken({
-      sub: user.id,
-      email: user.email,
-      userType: user.userType,
-      iat: Date.now(),
-    });
+    const token = signToken(
+      {
+        sub: user.id,
+        email: user.email,
+        userType: user.userType,
+        iat: Date.now(),
+      },
+      this.getSecret(),
+    );
 
     await this.markLastLogin(user);
+    await this.auditService.create({
+      actorUserId: user.id,
+      action: 'register',
+      entityType: 'user',
+      entityId: user.id,
+    });
     return this.buildSession(user.id, token);
   }
 
@@ -94,20 +94,29 @@ export class AuthService {
       throw new UnauthorizedException('Tu cuenta no tiene acceso habilitado');
     }
 
-    const token = this.signToken({
-      sub: user.id,
-      email: user.email,
-      userType: user.userType,
-      iat: Date.now(),
-    });
+    const token = signToken(
+      {
+        sub: user.id,
+        email: user.email,
+        userType: user.userType,
+        iat: Date.now(),
+      },
+      this.getSecret(),
+    );
 
     await this.markLastLogin(user);
+    await this.auditService.create({
+      actorUserId: user.id,
+      action: 'login',
+      entityType: 'user',
+      entityId: user.id,
+    });
     return this.buildSession(user.id, token);
   }
 
   async me(authorizationHeader?: string) {
-    const token = this.extractBearerToken(authorizationHeader);
-    const payload = this.verifyToken(token);
+    const token = extractBearerToken(authorizationHeader);
+    const payload = verifyToken(token, this.getSecret());
     return this.buildSession(payload.sub, token);
   }
 
@@ -158,68 +167,5 @@ export class AuthService {
 
   private getSecret() {
     return this.configService.get<string>('AUTH_SECRET') ?? 'ferremarket-dev-secret';
-  }
-
-  private signToken(payload: TokenPayload) {
-    const encodedPayload = this.toBase64Url(JSON.stringify(payload));
-    const signature = this.createSignature(encodedPayload);
-    return `${encodedPayload}.${signature}`;
-  }
-
-  private verifyToken(token: string): TokenPayload {
-    const [encodedPayload, signature] = token.split('.');
-
-    if (!encodedPayload || !signature) {
-      throw new UnauthorizedException('Token inválido');
-    }
-
-    const expectedSignature = this.createSignature(encodedPayload);
-    const signatureBuffer = Buffer.from(signature);
-    const expectedBuffer = Buffer.from(expectedSignature);
-
-    if (
-      signatureBuffer.length !== expectedBuffer.length ||
-      !timingSafeEqual(signatureBuffer, expectedBuffer)
-    ) {
-      throw new UnauthorizedException('Token inválido');
-    }
-
-    try {
-      return JSON.parse(this.fromBase64Url(encodedPayload)) as TokenPayload;
-    } catch {
-      throw new UnauthorizedException('Token inválido');
-    }
-  }
-
-  private extractBearerToken(authorizationHeader?: string) {
-    if (!authorizationHeader?.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Se requiere un token Bearer');
-    }
-
-    return authorizationHeader.slice(7).trim();
-  }
-
-  private createSignature(value: string) {
-    return createHmac('sha256', this.getSecret())
-      .update(value)
-      .digest('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/g, '');
-  }
-
-  private toBase64Url(value: string) {
-    return Buffer.from(value)
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/g, '');
-  }
-
-  private fromBase64Url(value: string) {
-    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padding = normalized.length % 4;
-    const padded = padding ? normalized.padEnd(normalized.length + (4 - padding), '=') : normalized;
-    return Buffer.from(padded, 'base64').toString();
   }
 }

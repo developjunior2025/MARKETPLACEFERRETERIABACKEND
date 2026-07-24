@@ -9,8 +9,11 @@ import { Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateUserPrivacySettingDto } from './dto/update-user-privacy-setting.dto';
 import { User } from './entities/user.entity';
 import { UserProfile } from './entities/user-profile.entity';
+import { UserPrivacySetting } from './entities/user-privacy-setting.entity';
 
 @Injectable()
 export class UsersService {
@@ -19,6 +22,8 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(UserProfile)
     private readonly userProfileRepository: Repository<UserProfile>,
+    @InjectRepository(UserPrivacySetting)
+    private readonly privacySettingRepository: Repository<UserPrivacySetting>,
   ) {}
 
   async create(dto: CreateUserDto): Promise<User> {
@@ -91,5 +96,37 @@ export class UsersService {
     const profile = await this.getProfile(userId);
     Object.assign(profile, dto);
     return this.userProfileRepository.save(profile);
+  }
+
+  async changePassword(userId: number, dto: ChangePasswordDto): Promise<void> {
+    const user = await this.findOne(userId);
+    const currentMatches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!currentMatches) {
+      throw new ConflictException('La contraseña actual no es correcta');
+    }
+
+    user.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.userRepository.save(user);
+  }
+
+  async getOrCreatePrivacySettings(userId: number): Promise<UserPrivacySetting> {
+    let settings = await this.privacySettingRepository.findOne({
+      where: { user: { id: userId } },
+    });
+    if (!settings) {
+      settings = await this.privacySettingRepository.save(
+        this.privacySettingRepository.create({ user: { id: userId } }),
+      );
+    }
+    return settings;
+  }
+
+  async updatePrivacySettings(
+    userId: number,
+    dto: UpdateUserPrivacySettingDto,
+  ): Promise<UserPrivacySetting> {
+    const settings = await this.getOrCreatePrivacySettings(userId);
+    Object.assign(settings, dto);
+    return this.privacySettingRepository.save(settings);
   }
 }

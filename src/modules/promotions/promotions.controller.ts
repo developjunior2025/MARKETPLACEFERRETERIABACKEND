@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -14,6 +15,8 @@ import { UpdatePromotionDto } from './dto/update-promotion.dto';
 import { CreateAdCampaignDto } from './dto/create-ad-campaign.dto';
 import { UpdateAdCampaignDto } from './dto/update-ad-campaign.dto';
 import { CreateSponsoredProductDto } from './dto/create-sponsored-product.dto';
+import { CreateCouponDto } from './dto/create-coupon.dto';
+import { UpdateCouponDto } from './dto/update-coupon.dto';
 
 @Controller()
 export class PromotionsController {
@@ -81,5 +84,28 @@ export class PromotionsController {
   @Get('ad-campaigns/:id/sponsored-products')
   listSponsoredProducts(@Param('id', ParseIntPipe) id: number) {
     return this.promotionsService.listSponsoredProducts(id);
+  }
+
+  @Post('companies/:companyId/coupons')
+  createCoupon(
+    @Param('companyId', ParseIntPipe) companyId: number,
+    @Body() dto: CreateCouponDto,
+  ) {
+    return this.promotionsService.createCoupon(companyId, dto);
+  }
+
+  @Get('companies/:companyId/coupons')
+  listCoupons(@Param('companyId', ParseIntPipe) companyId: number) {
+    return this.promotionsService.listCoupons(companyId);
+  }
+
+  @Patch('coupons/:id')
+  updateCoupon(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCouponDto) {
+    return this.promotionsService.updateCoupon(id, dto);
+  }
+
+  @Delete('coupons/:id')
+  removeCoupon(@Param('id', ParseIntPipe) id: number) {
+    return this.promotionsService.removeCoupon(id);
   }
 }

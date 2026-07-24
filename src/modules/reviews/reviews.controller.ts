@@ -24,10 +24,17 @@ export class ReviewsController {
 
   @Get()
   findByTarget(
-    @Query('targetType') targetType: ReviewTargetType,
-    @Query('targetId', ParseIntPipe) targetId: number,
+    @Query('targetType') targetType?: ReviewTargetType,
+    @Query('targetId') targetId?: string,
+    @Query('authorUserId') authorUserId?: string,
   ) {
-    return this.reviewsService.findByTarget(targetType, targetId);
+    if (authorUserId) {
+      return this.reviewsService.findByAuthor(Number(authorUserId));
+    }
+    return this.reviewsService.findByTarget(
+      targetType as ReviewTargetType,
+      Number(targetId),
+    );
   }
 
   @Get('reputation')
@@ -36,6 +43,11 @@ export class ReviewsController {
     @Query('targetId', ParseIntPipe) targetId: number,
   ) {
     return this.reviewsService.getReputation(targetType, targetId);
+  }
+
+  @Get('company-metrics/:companyId')
+  getCompanyReviewMetrics(@Param('companyId', ParseIntPipe) companyId: number) {
+    return this.reviewsService.getCompanyReviewMetrics(companyId);
   }
 
   @Get(':id')

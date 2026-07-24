@@ -65,6 +65,11 @@ export class QuotesService {
     return this.quoteRequestRepository.save(quoteRequest);
   }
 
+  async remove(id: number): Promise<void> {
+    const quoteRequest = await this.findOne(id);
+    await this.quoteRequestRepository.remove(quoteRequest);
+  }
+
   async addLine(
     quoteRequestId: number,
     dto: CreateQuoteRequestLineDto,
@@ -95,6 +100,7 @@ export class QuotesService {
     await this.findOne(quoteRequestId);
     const response = this.quoteResponseRepository.create({
       message: dto.message,
+      amount: dto.amount,
       quoteRequest: { id: quoteRequestId },
       company: { id: dto.companyId },
     });

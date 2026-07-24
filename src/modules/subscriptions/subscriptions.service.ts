@@ -10,6 +10,8 @@ import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 import { CreateCompanySubscriptionDto } from './dto/create-company-subscription.dto';
 import { UpdateCompanySubscriptionDto } from './dto/update-company-subscription.dto';
+import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { Invoice } from './entities/invoice.entity';
 
 @Injectable()
 export class SubscriptionsService {
@@ -18,6 +20,8 @@ export class SubscriptionsService {
     private readonly planRepository: Repository<SubscriptionPlan>,
     @InjectRepository(CompanySubscription)
     private readonly companySubscriptionRepository: Repository<CompanySubscription>,
+    @InjectRepository(Invoice)
+    private readonly invoiceRepository: Repository<Invoice>,
   ) {}
 
   createPlan(dto: CreateSubscriptionPlanDto): Promise<SubscriptionPlan> {
@@ -89,5 +93,32 @@ export class SubscriptionsService {
       subscription.cancelledAt = new Date();
     }
     return this.companySubscriptionRepository.save(subscription);
+  }
+
+  async addInvoice(companyId: number, dto: CreateInvoiceDto): Promise<Invoice> {
+    const subscription = await this.getCurrentSubscription(companyId);
+    const invoice = this.invoiceRepository.create({
+      amount: dto.amount,
+      dueAt: dto.dueAt ? new Date(dto.dueAt) : undefined,
+      pdfUrl: dto.pdfUrl,
+      issuedAt: new Date(),
+      companySubscription: { id: subscription.id },
+    });
+    return this.invoiceRepository.save(invoice);
+  }
+
+  async listInvoices(companyId: number): Promise<Invoice[]> {
+    const subscription = await this.getCurrentSubscription(companyId);
+    return this.invoiceRepository.find({
+      where: { companySubscription: { id: subscription.id } },
+      order: { issuedAt: 'DESC' },
+    });
+  }
+
+  listAllInvoices(): Promise<Invoice[]> {
+    return this.invoiceRepository.find({
+      relations: { companySubscription: { company: true, plan: true } },
+      order: { issuedAt: 'DESC' },
+    });
   }
 }

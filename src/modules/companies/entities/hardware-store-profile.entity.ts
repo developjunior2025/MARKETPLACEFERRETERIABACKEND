@@ -30,4 +30,13 @@ export class HardwareStoreProfile extends BaseEntity {
 
   @Column({ name: 'delivery_options', type: 'json', nullable: true })
   deliveryOptions: string[];
+
+  @Column({ name: 'brand_primary_color', nullable: true })
+  brandPrimaryColor: string;
+
+  @Column({ name: 'brand_secondary_color', nullable: true })
+  brandSecondaryColor: string;
+
+  @Column({ name: 'brand_manual_url', nullable: true })
+  brandManualUrl: string;
 }

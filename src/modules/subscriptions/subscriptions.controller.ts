@@ -12,6 +12,7 @@ import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 import { CreateCompanySubscriptionDto } from './dto/create-company-subscription.dto';
 import { UpdateCompanySubscriptionDto } from './dto/update-company-subscription.dto';
+import { CreateInvoiceDto } from './dto/create-invoice.dto';
 
 @Controller()
 export class SubscriptionsController {
@@ -56,5 +57,23 @@ export class SubscriptionsController {
     @Body() dto: UpdateCompanySubscriptionDto,
   ) {
     return this.subscriptionsService.updateSubscription(id, dto);
+  }
+
+  @Post('companies/:companyId/invoices')
+  addInvoice(
+    @Param('companyId', ParseIntPipe) companyId: number,
+    @Body() dto: CreateInvoiceDto,
+  ) {
+    return this.subscriptionsService.addInvoice(companyId, dto);
+  }
+
+  @Get('companies/:companyId/invoices')
+  listInvoices(@Param('companyId', ParseIntPipe) companyId: number) {
+    return this.subscriptionsService.listInvoices(companyId);
+  }
+
+  @Get('invoices')
+  listAllInvoices() {
+    return this.subscriptionsService.listAllInvoices();
   }
 }

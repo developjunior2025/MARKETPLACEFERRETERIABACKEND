@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -48,6 +49,11 @@ export class QuotesController {
     @Body() dto: UpdateQuoteRequestDto,
   ) {
     return this.quotesService.update(id, dto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.quotesService.remove(id);
   }
 
   @Post(':id/lines')

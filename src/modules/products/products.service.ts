@@ -62,6 +62,29 @@ export class ProductsService {
     return category;
   }
 
+  async updateCategory(id: number, dto: Partial<ProductCategory>): Promise<ProductCategory> {
+    const category = await this.findCategory(id);
+    Object.assign(category, dto);
+    return this.categoryRepository.save(category);
+  }
+
+  async removeCategory(id: number): Promise<void> {
+    const category = await this.findCategory(id);
+    await this.categoryRepository.remove(category);
+  }
+
+  async findCategoriesWithCounts() {
+    const categories = await this.categoryRepository.find();
+    return Promise.all(
+      categories.map(async (category) => ({
+        ...category,
+        productCount: await this.productRepository.count({
+          where: { category: { id: category.id } },
+        }),
+      })),
+    );
+  }
+
   // Subcategories
   async createSubcategory(
     dto: CreateProductSubcategoryDto,
@@ -82,6 +105,28 @@ export class ProductsService {
     return this.subcategoryRepository.find({
       where: { category: { id: categoryId } },
     });
+  }
+
+  async findSubcategory(id: number): Promise<ProductSubcategory> {
+    const subcategory = await this.subcategoryRepository.findOne({ where: { id } });
+    if (!subcategory) {
+      throw new NotFoundException(`Subcategoría ${id} no encontrada`);
+    }
+    return subcategory;
+  }
+
+  async updateSubcategory(
+    id: number,
+    dto: Partial<ProductSubcategory>,
+  ): Promise<ProductSubcategory> {
+    const subcategory = await this.findSubcategory(id);
+    Object.assign(subcategory, dto);
+    return this.subcategoryRepository.save(subcategory);
+  }
+
+  async removeSubcategory(id: number): Promise<void> {
+    const subcategory = await this.findSubcategory(id);
+    await this.subcategoryRepository.remove(subcategory);
   }
 
   // Product master
@@ -180,11 +225,72 @@ export class ProductsService {
     return this.companyProductRepository.save(companyProduct);
   }
 
-  findCompanyProductsByCompany(companyId: number): Promise<CompanyProduct[]> {
-    return this.companyProductRepository.find({
+  findCompanyProductsByCompany(
+    companyId: number,
+    filters: {
+      search?: string;
+      categoryId?: number;
+      brandId?: number;
+      status?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ): Promise<CompanyProduct[]> {
+    const query = this.companyProductRepository
+      .createQueryBuilder('companyProduct')
+      .innerJoinAndSelect('companyProduct.product', 'product')
+      .leftJoinAndSelect('product.category', 'category')
+      .leftJoinAndSelect('product.brand', 'brand')
+      .where('companyProduct.company_id = :companyId', { companyId });
+
+    if (filters.search) {
+      query.andWhere('(product.name LIKE :search OR product.sku LIKE :search)', {
+        search: `%${filters.search}%`,
+      });
+    }
+
+    if (filters.categoryId) {
+      query.andWhere('category.id = :categoryId', { categoryId: filters.categoryId });
+    }
+
+    if (filters.brandId) {
+      query.andWhere('brand.id = :brandId', { brandId: filters.brandId });
+    }
+
+    if (filters.status) {
+      query.andWhere('companyProduct.status = :status', { status: filters.status });
+    }
+
+    if (filters.page && filters.limit) {
+      query.skip((filters.page - 1) * filters.limit).take(filters.limit);
+    }
+
+    return query.orderBy('product.name', 'ASC').getMany();
+  }
+
+  countCompanyProducts(companyId: number): Promise<number> {
+    return this.companyProductRepository.count({
       where: { company: { id: companyId } },
-      relations: { product: true },
     });
+  }
+
+  async getCompanyEngagementStats(companyId: number) {
+    const [views, clicks] = await Promise.all([
+      this.viewRepository
+        .createQueryBuilder('view')
+        .innerJoin('view.companyProduct', 'companyProduct')
+        .where('companyProduct.company_id = :companyId', { companyId })
+        .getCount(),
+      this.clickRepository
+        .createQueryBuilder('click')
+        .innerJoin('click.companyProduct', 'companyProduct')
+        .where('companyProduct.company_id = :companyId', { companyId })
+        .getCount(),
+    ]);
+
+    const conversionRate = views > 0 ? Number(((clicks / views) * 100).toFixed(1)) : 0;
+
+    return { profileViews: views, clicks, conversionRate };
   }
 
   findCompanyProductsByProduct(productId: number): Promise<CompanyProduct[]> {

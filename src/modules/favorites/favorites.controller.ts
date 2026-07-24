@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { FavoritesService } from './favorites.service';
 import { CreateFavoriteDto } from './dto/create-favorite.dto';
+import { FavoriteTargetType } from './entities/favorite.entity';
 
 @Controller('favorites')
 export class FavoritesController {
@@ -21,8 +22,11 @@ export class FavoritesController {
   }
 
   @Get()
-  findByUser(@Query('userId', ParseIntPipe) userId: number) {
-    return this.favoritesService.findByUser(userId);
+  findByUser(
+    @Query('userId', ParseIntPipe) userId: number,
+    @Query('targetType') targetType?: FavoriteTargetType,
+  ) {
+    return this.favoritesService.findByUser(userId, targetType);
   }
 
   @Delete(':id')

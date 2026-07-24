@@ -7,4 +7,8 @@ export class CreateQuoteResponseDto {
   @IsOptional()
   @IsString()
   message?: string;
+
+  @IsOptional()
+  @IsString()
+  amount?: string;
 }

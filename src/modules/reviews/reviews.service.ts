@@ -6,6 +6,7 @@ import { ReputationScore } from './entities/reputation-score.entity';
 import { ReviewTargetType } from './entities/review-target-type.enum';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
+import { QuoteResponse } from '../quotes/entities/quote-response.entity';
 
 @Injectable()
 export class ReviewsService {
@@ -14,6 +15,8 @@ export class ReviewsService {
     private readonly reviewRepository: Repository<Review>,
     @InjectRepository(ReputationScore)
     private readonly reputationRepository: Repository<ReputationScore>,
+    @InjectRepository(QuoteResponse)
+    private readonly quoteResponseRepository: Repository<QuoteResponse>,
   ) {}
 
   create(dto: CreateReviewDto): Promise<Review> {
@@ -39,6 +42,13 @@ export class ReviewsService {
     });
   }
 
+  findByAuthor(authorUserId: number): Promise<Review[]> {
+    return this.reviewRepository.find({
+      where: { author: { id: authorUserId } },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
   async findOne(id: number): Promise<Review> {
     const review = await this.reviewRepository.findOne({ where: { id } });
     if (!review) {
@@ -49,12 +59,50 @@ export class ReviewsService {
 
   async update(id: number, dto: UpdateReviewDto): Promise<Review> {
     const review = await this.findOne(id);
-    review.status = dto.status;
+    if (dto.status) {
+      review.status = dto.status;
+    }
+    if (dto.replyText !== undefined) {
+      review.replyText = dto.replyText;
+      review.repliedAt = new Date();
+    }
     const saved = await this.reviewRepository.save(review);
     if (dto.status === ReviewStatus.PUBLISHED) {
       await this.recalculateReputation(review.targetType, review.targetId);
     }
     return saved;
+  }
+
+  async getCompanyReviewMetrics(companyId: number) {
+    const reviews = await this.reviewRepository.find({
+      where: { targetType: ReviewTargetType.COMPANY, targetId: companyId },
+      relations: { author: true },
+      order: { createdAt: 'DESC' },
+    });
+
+    const respondedQuotes = await this.quoteResponseRepository.find({
+      where: { company: { id: companyId } },
+      relations: { quoteRequest: true },
+    });
+
+    const responseHours = respondedQuotes
+      .filter((response) => response.respondedAt)
+      .map(
+        (response) =>
+          (response.respondedAt.getTime() - response.quoteRequest.createdAt.getTime()) /
+          (1000 * 60 * 60),
+      );
+
+    const averageResponseHours = responseHours.length
+      ? Number(
+          (responseHours.reduce((sum, hours) => sum + hours, 0) / responseHours.length).toFixed(1),
+        )
+      : null;
+
+    return {
+      reviews,
+      averageResponseHours,
+    };
   }
 
   async getReputation(

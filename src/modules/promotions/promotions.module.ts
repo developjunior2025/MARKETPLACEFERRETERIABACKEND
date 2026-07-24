@@ -5,10 +5,11 @@ import { PromotionsController } from './promotions.controller';
 import { Promotion } from './entities/promotion.entity';
 import { AdCampaign } from './entities/ad-campaign.entity';
 import { SponsoredProduct } from './entities/sponsored-product.entity';
+import { Coupon } from './entities/coupon.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Promotion, AdCampaign, SponsoredProduct]),
+    TypeOrmModule.forFeature([Promotion, AdCampaign, SponsoredProduct, Coupon]),
   ],
   controllers: [PromotionsController],
   providers: [PromotionsService],

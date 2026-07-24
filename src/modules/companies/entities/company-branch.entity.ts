@@ -3,6 +3,12 @@ import { BaseEntity } from '../../../common/entities/base.entity';
 import { Company } from './company.entity';
 import { CompanyLocation } from './company-location.entity';
 
+export enum CompanyBranchStatus {
+  OPEN = 'open',
+  CLOSED = 'closed',
+  MAINTENANCE = 'maintenance',
+}
+
 @Entity('mkf_company_branch')
 export class CompanyBranch extends BaseEntity {
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
@@ -18,6 +24,13 @@ export class CompanyBranch extends BaseEntity {
 
   @Column({ nullable: true })
   phone: string;
+
+  @Column({
+    type: 'enum',
+    enum: CompanyBranchStatus,
+    default: CompanyBranchStatus.OPEN,
+  })
+  status: CompanyBranchStatus;
 
   @Column({ name: 'schedule_json', type: 'json', nullable: true })
   scheduleJson: Record<string, unknown>;

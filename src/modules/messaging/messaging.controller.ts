@@ -23,7 +23,13 @@ export class MessagingController {
   }
 
   @Get()
-  findAllThreads(@Query('senderUserId') senderUserId?: string) {
+  findAllThreads(
+    @Query('senderUserId') senderUserId?: string,
+    @Query('companyId') companyId?: string,
+  ) {
+    if (companyId) {
+      return this.messagingService.findThreadsByCompany(Number(companyId));
+    }
     return this.messagingService.findAllThreads(
       senderUserId ? Number(senderUserId) : undefined,
     );

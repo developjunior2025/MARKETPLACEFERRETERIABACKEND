@@ -28,4 +28,16 @@ export class UserProfile extends BaseEntity {
 
   @Column({ default: 'USD' })
   currency: string;
+
+  @Column({ name: 'document_type', nullable: true })
+  documentType: string;
+
+  @Column({ name: 'document_number', nullable: true })
+  documentNumber: string;
+
+  @Column({ name: 'birth_date', type: 'date', nullable: true })
+  birthDate: Date;
+
+  @Column({ name: 'shipping_address', type: 'text', nullable: true })
+  shippingAddress: string;
 }

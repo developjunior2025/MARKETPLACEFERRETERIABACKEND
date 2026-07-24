@@ -28,4 +28,7 @@ export class Brand extends BaseEntity {
 
   @Column({ type: 'enum', enum: BrandStatus, default: BrandStatus.DRAFT })
   status: BrandStatus;
+
+  @Column({ default: false })
+  verified: boolean;
 }

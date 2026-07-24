@@ -19,6 +19,8 @@ import { CreateCompanyCoverageDto } from './dto/create-company-coverage.dto';
 import { UpdateVerificationDto } from './dto/update-verification.dto';
 import { UpdateHardwareStoreProfileDto } from './dto/update-hardware-store-profile.dto';
 import { UpdateSupplierProfileDto } from './dto/update-supplier-profile.dto';
+import { UpdateCompanyBranchDto } from './dto/update-company-branch.dto';
+import { UpdateCompanyCertificationDto } from './dto/update-company-certification.dto';
 
 @Controller('companies')
 export class CompaniesController {
@@ -101,6 +103,19 @@ export class CompaniesController {
     return this.companiesService.listBranches(id);
   }
 
+  @Patch(':id/branches/:branchId')
+  updateBranch(
+    @Param('branchId', ParseIntPipe) branchId: number,
+    @Body() dto: UpdateCompanyBranchDto,
+  ) {
+    return this.companiesService.updateBranch(branchId, dto);
+  }
+
+  @Delete(':id/branches/:branchId')
+  removeBranch(@Param('branchId', ParseIntPipe) branchId: number) {
+    return this.companiesService.removeBranch(branchId);
+  }
+
   @Get(':id/verification')
   getVerification(@Param('id', ParseIntPipe) id: number) {
     return this.companiesService.getVerification(id);
@@ -125,6 +140,21 @@ export class CompaniesController {
   @Get(':id/certifications')
   listCertifications(@Param('id', ParseIntPipe) id: number) {
     return this.companiesService.listCertifications(id);
+  }
+
+  @Patch(':id/certifications/:certificationId')
+  updateCertification(
+    @Param('certificationId', ParseIntPipe) certificationId: number,
+    @Body() dto: UpdateCompanyCertificationDto,
+  ) {
+    return this.companiesService.updateCertification(certificationId, dto);
+  }
+
+  @Delete(':id/certifications/:certificationId')
+  removeCertification(
+    @Param('certificationId', ParseIntPipe) certificationId: number,
+  ) {
+    return this.companiesService.removeCertification(certificationId);
   }
 
   @Post(':id/badges')

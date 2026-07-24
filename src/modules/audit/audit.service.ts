@@ -37,4 +37,12 @@ export class AuditService {
       relations: { actor: true },
     });
   }
+
+  findByActor(actorUserId: number, limit = 100): Promise<AuditLog[]> {
+    return this.auditLogRepository.find({
+      where: { actor: { id: actorUserId } },
+      order: { createdAt: 'DESC' },
+      take: limit,
+    });
+  }
 }

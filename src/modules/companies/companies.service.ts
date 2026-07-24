@@ -22,6 +22,8 @@ import { CreateCompanyCertificationDto } from './dto/create-company-certificatio
 import { CreateCompanyBadgeDto } from './dto/create-company-badge.dto';
 import { CreateCompanyCoverageDto } from './dto/create-company-coverage.dto';
 import { UpdateVerificationDto } from './dto/update-verification.dto';
+import { UpdateCompanyBranchDto } from './dto/update-company-branch.dto';
+import { UpdateCompanyCertificationDto } from './dto/update-company-certification.dto';
 
 @Injectable()
 export class CompaniesService {
@@ -170,6 +172,34 @@ export class CompaniesService {
     });
   }
 
+  async findBranch(branchId: number): Promise<CompanyBranch> {
+    const branch = await this.branchRepository.findOne({
+      where: { id: branchId },
+      relations: { location: true },
+    });
+    if (!branch) {
+      throw new NotFoundException(`Sucursal ${branchId} no encontrada`);
+    }
+    return branch;
+  }
+
+  async updateBranch(
+    branchId: number,
+    dto: UpdateCompanyBranchDto,
+  ): Promise<CompanyBranch> {
+    const branch = await this.findBranch(branchId);
+    Object.assign(branch, {
+      ...dto,
+      location: dto.locationId ? { id: dto.locationId } : branch.location,
+    });
+    return this.branchRepository.save(branch);
+  }
+
+  async removeBranch(branchId: number): Promise<void> {
+    const branch = await this.findBranch(branchId);
+    await this.branchRepository.remove(branch);
+  }
+
   async getVerification(companyId: number): Promise<CompanyVerification> {
     const verification = await this.verificationRepository.findOne({
       where: { company: { id: companyId } },
@@ -225,6 +255,30 @@ export class CompaniesService {
     return this.certificationRepository.find({
       where: { company: { id: companyId } },
     });
+  }
+
+  async findCertification(certificationId: number): Promise<CompanyCertification> {
+    const certification = await this.certificationRepository.findOne({
+      where: { id: certificationId },
+    });
+    if (!certification) {
+      throw new NotFoundException(`Certificación ${certificationId} no encontrada`);
+    }
+    return certification;
+  }
+
+  async updateCertification(
+    certificationId: number,
+    dto: UpdateCompanyCertificationDto,
+  ): Promise<CompanyCertification> {
+    const certification = await this.findCertification(certificationId);
+    Object.assign(certification, dto);
+    return this.certificationRepository.save(certification);
+  }
+
+  async removeCertification(certificationId: number): Promise<void> {
+    const certification = await this.findCertification(certificationId);
+    await this.certificationRepository.remove(certification);
   }
 
   async addBadge(

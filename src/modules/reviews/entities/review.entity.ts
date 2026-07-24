@@ -33,4 +33,10 @@ export class Review extends BaseEntity {
 
   @Column({ type: 'enum', enum: ReviewStatus, default: ReviewStatus.PENDING })
   status: ReviewStatus;
+
+  @Column({ name: 'reply_text', type: 'text', nullable: true })
+  replyText: string;
+
+  @Column({ name: 'replied_at', type: 'timestamp', nullable: true })
+  repliedAt: Date;
 }
